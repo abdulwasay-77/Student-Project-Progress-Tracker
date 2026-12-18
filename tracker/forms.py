@@ -42,9 +42,21 @@ class StudentForm(forms.ModelForm):
             'github_username': 'GitHub Username',
         }
         widgets = {
-            'name': forms.TextInput(attrs={'placeholder': 'e.g. Ayesha Khan'}),
-            'roll_no': forms.TextInput(attrs={'placeholder': 'e.g. UW-24-CS-BS-101'}),
-            'github_username': forms.TextInput(attrs={'placeholder': 'e.g. octocat'}),
+            'name': forms.TextInput(attrs={
+                'placeholder': 'e.g. Ayesha Khan',
+                'autocomplete': 'name',
+            }),
+            'roll_no': forms.TextInput(attrs={
+                'placeholder': 'e.g. UW-24-CS-BS-101',
+                'autocorrect': 'off',
+                'spellcheck': 'false',
+            }),
+            'github_username': forms.TextInput(attrs={
+                'placeholder': 'e.g. octocat',
+                'autocorrect': 'off',
+                'autocapitalize': 'none',
+                'spellcheck': 'false',
+            }),
         }
 
     def __init__(self, *args, **kwargs):
@@ -172,7 +184,12 @@ class ProjectForm(forms.ModelForm):
         }
         widgets = {
             'title': forms.TextInput(attrs={'placeholder': 'e.g. Campus Event Management System'}),
-            'repo_full_name': forms.TextInput(attrs={'placeholder': 'owner/repo or https://github.com/owner/repo'}),
+            'repo_full_name': forms.TextInput(attrs={
+                'placeholder': 'owner/repo or https://github.com/owner/repo',
+                'autocorrect': 'off',
+                'autocapitalize': 'none',
+                'spellcheck': 'false',
+            }),
             'deadline': forms.DateInput(attrs={'type': 'date'}),
         }
 
