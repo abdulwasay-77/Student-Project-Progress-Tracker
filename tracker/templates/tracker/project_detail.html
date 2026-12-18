@@ -1,0 +1,404 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}{{ project.title }}{% endblock %}
+
+{% block content %}
+  <div class="mb-3">
+    <a href="{% url 'dashboard' %}" class="text-decoration-none small text-muted-custom d-inline-flex align-items-center gap-1">
+      <i class="bi bi-arrow-left" aria-hidden="true"></i>
+      <span>Back to Dashboard</span>
+    </a>
+  </div>
+
+  {% if api_error %}
+    <div class="alert alert-danger d-flex align-items-start gap-2 mb-4" role="alert">
+      <i class="bi bi-exclamation-octagon-fill mt-1" aria-hidden="true"></i>
+      <div>
+        <strong>GitHub data unavailable:</strong> {{ api_error }}
+        <div class="small mt-1">Showing stored project details. No project or checkpoint statuses were changed.</div>
+      </div>
+    </div>
+  {% endif %}
+
+  <!-- Project Header -->
+  <section class="app-card mb-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3">
+      <div>
+        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+          <h1 class="page-title mb-0">{{ project.title }}</h1>
+          <span class="status-badge badge-{{ project.status }}">{{ project.get_status_display }}</span>
+          {% if is_stalled %}
+            <span class="status-badge badge-stalled">Stalled</span>
+          {% endif %}
+        </div>
+
+        <div class="d-flex flex-wrap align-items-center gap-3 small text-muted-custom">
+          <a
+            href="https://github.com/{{ project.repo_full_name }}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="repo-link d-inline-flex align-items-center gap-1"
+          >
+            <i class="bi bi-github" aria-hidden="true"></i>
+            <span>{{ project.repo_full_name }}</span>
+            <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+          </a>
+
+          <span>
+            <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
+            Deadline: <strong class="text-dark">{{ project.deadline|date:"M j, Y" }}</strong>
+            {% if days_left < 0 %}
+              <span class="text-danger">({{ overdue_days }} day{{ overdue_days|pluralize }} overdue)</span>
+            {% elif days_left == 0 %}
+              <span class="text-danger">(Due today)</span>
+            {% else %}
+              ({{ days_left }} day{{ days_left|pluralize }} left)
+            {% endif %}
+          </span>
+
+          <span>
+            <i class="bi bi-clock me-1" aria-hidden="true"></i>
+            {% if fetched_at %}
+              GitHub data as of <strong class="text-dark">{{ fetched_at|date:"H:i" }}</strong>
+            {% else %}
+              GitHub data unavailable
+            {% endif %}
+          </span>
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="d-flex flex-wrap gap-2">
+        <form method="post" action="{% url 'project_refresh' project.id %}">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-soft d-inline-flex align-items-center gap-1">
+            <i class="bi bi-arrow-clockwise" aria-hidden="true"></i>
+            <span>Refresh from GitHub</span>
+          </button>
+        </form>
+
+        <form method="post" action="{% url 'project_submit' project.id %}">
+          {% csrf_token %}
+          {% if project.status == 'active' %}
+            <button type="submit" class="btn btn-gradient d-inline-flex align-items-center gap-1">
+              <i class="bi bi-check2-circle" aria-hidden="true"></i>
+              <span>Mark as Submitted</span>
+            </button>
+          {% else %}
+            <span
+              class="d-inline-block"
+              tabindex="0"
+              data-bs-toggle="tooltip"
+              data-bs-placement="top"
+              title="This project is already marked as {{ project.get_status_display }}."
+            >
+              <button type="button" class="btn btn-gradient d-inline-flex align-items-center gap-1" style="pointer-events: none;" disabled>
+                <i class="bi bi-check2-circle" aria-hidden="true"></i>
+                <span>Mark as Submitted</span>
+              </button>
+            </span>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+  </section>
+
+  <!-- Stat Cards -->
+  <div class="row row-cols-1 row-cols-md-3 g-3 mb-4">
+    <div class="col">
+      <div class="app-card stat-card h-100">
+        <div>
+          <div class="stat-label">Total Commits Fetched</div>
+          <div class="stat-value">
+            {% if github_available %}{{ total_commits }}{% else %}Unavailable{% endif %}
+          </div>
+        </div>
+        <div class="stat-icon" aria-hidden="true">
+          <i class="bi bi-git"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="app-card stat-card h-100">
+        <div>
+          <div class="stat-label">Commits (Last 7 Days)</div>
+          <div class="stat-value">
+            {% if github_available %}{{ recent_commits_count }}{% else %}Unavailable{% endif %}
+          </div>
+        </div>
+        <div class="stat-icon" aria-hidden="true">
+          <i class="bi bi-graph-up"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="app-card stat-card h-100">
+        <div>
+          <div class="stat-label">Last Commit Date</div>
+          <div class="stat-value-sm">
+            {% if github_available %}
+              {% if last_commit_date %}
+                {{ last_commit_date|date:"M j, Y, H:i" }}
+              {% else %}
+                No commits yet
+              {% endif %}
+            {% else %}
+              Unavailable
+            {% endif %}
+          </div>
+        </div>
+        <div class="stat-icon" aria-hidden="true">
+          <i class="bi bi-calendar-check"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Members Table -->
+  <section class="app-card mb-4" aria-labelledby="members-heading">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 id="members-heading" class="app-card-title">Team Members &amp; Contributions</h2>
+      <span class="small text-muted-custom">{{ member_rows|length }} member{{ member_rows|length|pluralize }}</span>
+    </div>
+
+    <div class="table-responsive" tabindex="0" role="region" aria-labelledby="members-heading">
+      <table class="table table-clean">
+        <thead>
+          <tr>
+            <th scope="col">Name</th>
+            <th scope="col">Roll No</th>
+            <th scope="col">GitHub Username</th>
+            <th scope="col">Role</th>
+            <th scope="col">Commits</th>
+            <th scope="col" style="min-width: 200px;">Share</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for member in member_rows %}
+            <tr>
+              <td class="fw-medium">{{ member.student.name }}</td>
+              <td class="text-nowrap">{{ member.student.roll_no }}</td>
+              <td>
+                <a
+                  href="https://github.com/{{ member.student.github_username }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="text-decoration-none"
+                >
+                  @{{ member.student.github_username }}
+                </a>
+              </td>
+              <td>
+                {% if member.role == 'leader' %}
+                  <span class="badge-leader">Leader</span>
+                {% else %}
+                  <span class="text-muted-custom small">Member</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if github_available %}
+                  {% if member.is_zero %}
+                    <span class="text-danger fw-semibold d-inline-flex align-items-center gap-1">
+                      <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                      <span>0 (needs &ge;1)</span>
+                    </span>
+                  {% else %}
+                    <span class="fw-semibold">{{ member.count }}</span>
+                  {% endif %}
+                {% else %}
+                  <span class="text-muted-custom">Unavailable</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if github_available %}
+                  <div class="d-flex justify-content-between align-items-center small mb-1">
+                    {% if member.is_over_limit %}
+                      <span class="text-danger fw-semibold d-inline-flex align-items-center gap-1">
+                        <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i>
+                        <span>{{ member.percent }}% (over 80%)</span>
+                      </span>
+                    {% elif member.is_zero %}
+                      <span class="text-danger fw-semibold">0%</span>
+                    {% else %}
+                      <span class="fw-medium">{{ member.percent }}%</span>
+                    {% endif %}
+                  </div>
+                  <div
+                    class="share-progress"
+                    role="progressbar"
+                    aria-label="{{ member.student.name }} share"
+                    aria-valuenow="{{ member.percent }}"
+                    aria-valuemin="0"
+                    aria-valuemax="100"
+                  >
+                    <div class="share-progress-bar" style="width: {{ member.percent }}%;"></div>
+                  </div>
+                {% else %}
+                  <span class="text-muted-custom small">Unavailable</span>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+
+          {% if github_available %}
+            <tr class="table-light">
+              <td colspan="4" class="text-muted-custom small">
+                <strong>Unmatched commits</strong> (no linked GitHub account or outside this team)
+              </td>
+              <td class="text-muted-custom fw-medium">{{ unmatched_count }}</td>
+              <td>
+                <div class="small text-muted-custom mb-1">{{ unmatched_percent }}%</div>
+                <div
+                  class="share-progress"
+                  role="progressbar"
+                  aria-label="Unmatched commits share"
+                  aria-valuenow="{{ unmatched_percent }}"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  <div class="share-progress-bar" style="width: {{ unmatched_percent }}%; opacity: 0.45;"></div>
+                </div>
+              </td>
+            </tr>
+          {% endif %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Checkpoints & Submission Readiness Checklist -->
+  <div class="row g-4 mb-4">
+    <div class="col-lg-7">
+      <section class="app-card h-100" aria-labelledby="checkpoints-detail-heading">
+        <h2 id="checkpoints-detail-heading" class="app-card-title mb-3">Checkpoints</h2>
+
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="checkpoints-detail-heading">
+          <table class="table table-clean">
+            <thead>
+              <tr>
+                <th scope="col">#</th>
+                <th scope="col">Due Date</th>
+                <th scope="col">Min Required</th>
+                <th scope="col">Commits in Window</th>
+                <th scope="col">Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in checkpoint_rows %}
+                <tr>
+                  <td class="text-muted-custom fw-medium">{{ forloop.counter }}</td>
+                  <td class="text-nowrap">{{ row.checkpoint.due_date|date:"M j, Y" }}</td>
+                  <td>{{ row.checkpoint.min_commits_required }}</td>
+                  <td>
+                    {% if row.count is not None %}
+                      <span class="fw-semibold">{{ row.count }}</span>
+                    {% else %}
+                      <span class="text-muted-custom">Unavailable</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="status-badge badge-{{ row.status_key }}">{{ row.status }}</span>
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="col-lg-5">
+      <section class="app-card h-100" aria-labelledby="readiness-heading">
+        <h2 id="readiness-heading" class="app-card-title mb-3">Submission Readiness</h2>
+
+        {% if github_available and checklist %}
+          <div>
+            {% for item in checklist %}
+              <div class="checklist-item">
+                <div class="mt-1">
+                  {% if item.passed %}
+                    <i class="bi bi-check-circle-fill text-success fs-5" aria-hidden="true"></i>
+                    <span class="visually-hidden">Passed:</span>
+                  {% elif item.informational %}
+                    <i class="bi bi-exclamation-circle-fill text-warning fs-5" aria-hidden="true"></i>
+                    <span class="visually-hidden">Warning:</span>
+                  {% else %}
+                    <i class="bi bi-x-circle-fill text-danger fs-5" aria-hidden="true"></i>
+                    <span class="visually-hidden">Not met:</span>
+                  {% endif %}
+                </div>
+                <div>
+                  <div class="fw-medium small">{{ item.label }}</div>
+                  <div class="text-muted-custom small">{{ item.detail }}</div>
+                </div>
+              </div>
+            {% endfor %}
+          </div>
+        {% else %}
+          <p class="text-muted-custom small mb-0">
+            Submission readiness cannot be evaluated while GitHub data is unavailable.
+          </p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+
+  <!-- Recent Commits -->
+  <section class="app-card" aria-labelledby="recent-commits-heading">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <h2 id="recent-commits-heading" class="app-card-title">Recent Commits</h2>
+      <span class="small text-muted-custom">Latest 10</span>
+    </div>
+
+    {% if github_available %}
+      {% if recent_commits %}
+        <div class="table-responsive" tabindex="0" role="region" aria-labelledby="recent-commits-heading">
+          <table class="table table-clean">
+            <thead>
+              <tr>
+                <th scope="col">Date</th>
+                <th scope="col">Author</th>
+                <th scope="col">Message</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for commit in recent_commits %}
+                <tr>
+                  <td class="text-nowrap text-muted-custom small">
+                    {% if commit.date %}{{ commit.date|date:"M j, Y, H:i" }}{% else %}&mdash;{% endif %}
+                  </td>
+                  <td class="text-nowrap">
+                    {% if commit.login %}
+                      <a
+                        href="https://github.com/{{ commit.login }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-decoration-none fw-medium"
+                      >
+                        @{{ commit.login }}
+                      </a>
+                    {% else %}
+                      <span class="text-muted-custom">unknown</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="commit-message">{{ commit.message|default:"(No commit message)" }}</span>
+                    {% if commit.sha %}
+                      <span class="commit-sha ms-1">{{ commit.sha|slice:":7" }}</span>
+                    {% endif %}
+                  </td>
+                </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="text-muted-custom small mb-0">This repository currently has no commits.</p>
+      {% endif %}
+    {% else %}
+      <p class="text-muted-custom small mb-0">Recent commits are unavailable because GitHub could not be reached.</p>
+    {% endif %}
+  </section>
+{% endblock %}

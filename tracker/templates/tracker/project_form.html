@@ -1,0 +1,231 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}New Project{% endblock %}
+
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="page-title mb-1">Create New Project</h1>
+      <p class="text-muted-custom mb-0 small">Link a public GitHub repository, assign team members, and schedule checkpoints.</p>
+    </div>
+    <a href="{% url 'dashboard' %}" class="btn btn-soft">Back to Dashboard</a>
+  </div>
+
+  {% if student_count < 2 %}
+    <div class="alert alert-warning d-flex align-items-center justify-content-between flex-wrap gap-2 mb-4" role="alert">
+      <div>
+        <i class="bi bi-info-circle-fill me-2" aria-hidden="true"></i>
+        You currently have {{ student_count }} registered student{{ student_count|pluralize }}. At least 2 students are required to form a project team.
+      </div>
+      <a href="{% url 'students' %}" class="btn btn-soft btn-soft-sm">Add Students</a>
+    </div>
+  {% endif %}
+
+  {% if form.non_field_errors %}
+    <div class="alert alert-danger mb-4" role="alert">
+      {% for error in form.non_field_errors %}
+        <div>{{ error }}</div>
+      {% endfor %}
+    </div>
+  {% endif %}
+
+  <!-- Rules Summary -->
+  <div class="rules-box mb-4">
+    <div class="fw-semibold small mb-2 d-flex align-items-center gap-2">
+      <i class="bi bi-shield-check text-primary" aria-hidden="true"></i>
+      <span>Project Creation Rules</span>
+    </div>
+    <ul class="small text-muted-custom mb-0 ps-3">
+      <li>Each team must have <strong>2 or 3 distinct members</strong> with <strong>exactly one Leader</strong>.</li>
+      <li>A student cannot belong to more than one <strong>active</strong> project at the same time.</li>
+      <li>The deadline must be today or later. Checkpoints must be in strict chronological order and before the deadline.</li>
+      <li>The GitHub repository must be unique and publicly accessible (checked automatically on submit).</li>
+    </ul>
+  </div>
+
+  <form method="post" action="{% url 'project_create' %}">
+    {% csrf_token %}
+
+    <!-- Section 1: Project Details -->
+    <section class="app-card mb-4" aria-labelledby="project-details-heading">
+      <h2 id="project-details-heading" class="app-card-title mb-3">1. Project Details</h2>
+
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="{{ form.title.id_for_label }}" class="form-label">
+            {{ form.title.label }} <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          {{ form.title }}
+          {% if form.title.errors %}
+            <div class="invalid-feedback d-block">{{ form.title.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+
+        <div class="col-md-6">
+          <label for="{{ form.deadline.id_for_label }}" class="form-label">
+            {{ form.deadline.label }} <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          {{ form.deadline }}
+          {% if form.deadline.errors %}
+            <div class="invalid-feedback d-block">{{ form.deadline.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+
+        <div class="col-12">
+          <label for="{{ form.repo_full_name.id_for_label }}" class="form-label">
+            {{ form.repo_full_name.label }} <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          {{ form.repo_full_name }}
+          <div class="form-text">{{ form.repo_full_name.help_text }}</div>
+          {% if form.repo_full_name.errors %}
+            <div class="invalid-feedback d-block">{{ form.repo_full_name.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: Team Members -->
+    <section class="app-card mb-4" aria-labelledby="team-members-heading">
+      <h2 id="team-members-heading" class="app-card-title mb-3">2. Team Members</h2>
+
+      <!-- Member 1 -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-8">
+          <label for="{{ form.member_1.id_for_label }}" class="form-label">
+            {{ form.member_1.label }} <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          {{ form.member_1 }}
+          {% if form.member_1.errors %}
+            <div class="invalid-feedback d-block">{{ form.member_1.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="col-md-4">
+          <label for="{{ form.role_1.id_for_label }}" class="form-label">{{ form.role_1.label }}</label>
+          {{ form.role_1 }}
+          {% if form.role_1.errors %}
+            <div class="invalid-feedback d-block">{{ form.role_1.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Member 2 -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-8">
+          <label for="{{ form.member_2.id_for_label }}" class="form-label">
+            {{ form.member_2.label }} <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          {{ form.member_2 }}
+          {% if form.member_2.errors %}
+            <div class="invalid-feedback d-block">{{ form.member_2.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="col-md-4">
+          <label for="{{ form.role_2.id_for_label }}" class="form-label">{{ form.role_2.label }}</label>
+          {{ form.role_2 }}
+          {% if form.role_2.errors %}
+            <div class="invalid-feedback d-block">{{ form.role_2.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Member 3 (optional) -->
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label for="{{ form.member_3.id_for_label }}" class="form-label">
+            Member 3 <span class="text-muted-custom fw-normal">(optional)</span>
+          </label>
+          {{ form.member_3 }}
+          {% if form.member_3.errors %}
+            <div class="invalid-feedback d-block">{{ form.member_3.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="col-md-4">
+          <label for="{{ form.role_3.id_for_label }}" class="form-label">{{ form.role_3.label }}</label>
+          {{ form.role_3 }}
+          {% if form.role_3.errors %}
+            <div class="invalid-feedback d-block">{{ form.role_3.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 3: Checkpoints -->
+    <section class="app-card mb-4" aria-labelledby="checkpoints-heading">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h2 id="checkpoints-heading" class="app-card-title">3. Checkpoints</h2>
+        <span class="small text-muted-custom">Rows 2 and 3 are optional (leave both fields blank if unused)</span>
+      </div>
+
+      <!-- Checkpoint 1 -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label for="{{ form.checkpoint_1_date.id_for_label }}" class="form-label">
+            Checkpoint 1 Due Date <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          {{ form.checkpoint_1_date }}
+          {% if form.checkpoint_1_date.errors %}
+            <div class="invalid-feedback d-block">{{ form.checkpoint_1_date.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="col-md-6">
+          <label for="{{ form.checkpoint_1_min.id_for_label }}" class="form-label">
+            Checkpoint 1 Min Commits <span class="text-danger" aria-hidden="true">*</span>
+          </label>
+          {{ form.checkpoint_1_min }}
+          {% if form.checkpoint_1_min.errors %}
+            <div class="invalid-feedback d-block">{{ form.checkpoint_1_min.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Checkpoint 2 (optional) -->
+      <div class="row g-3 mb-3">
+        <div class="col-md-6">
+          <label for="{{ form.checkpoint_2_date.id_for_label }}" class="form-label">
+            Checkpoint 2 Due Date <span class="text-muted-custom fw-normal">(optional)</span>
+          </label>
+          {{ form.checkpoint_2_date }}
+          {% if form.checkpoint_2_date.errors %}
+            <div class="invalid-feedback d-block">{{ form.checkpoint_2_date.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="col-md-6">
+          <label for="{{ form.checkpoint_2_min.id_for_label }}" class="form-label">
+            Checkpoint 2 Min Commits <span class="text-muted-custom fw-normal">(optional)</span>
+          </label>
+          {{ form.checkpoint_2_min }}
+          {% if form.checkpoint_2_min.errors %}
+            <div class="invalid-feedback d-block">{{ form.checkpoint_2_min.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- Checkpoint 3 (optional) -->
+      <div class="row g-3">
+        <div class="col-md-6">
+          <label for="{{ form.checkpoint_3_date.id_for_label }}" class="form-label">
+            Checkpoint 3 Due Date <span class="text-muted-custom fw-normal">(optional)</span>
+          </label>
+          {{ form.checkpoint_3_date }}
+          {% if form.checkpoint_3_date.errors %}
+            <div class="invalid-feedback d-block">{{ form.checkpoint_3_date.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+        <div class="col-md-6">
+          <label for="{{ form.checkpoint_3_min.id_for_label }}" class="form-label">
+            Checkpoint 3 Min Commits <span class="text-muted-custom fw-normal">(optional)</span>
+          </label>
+          {{ form.checkpoint_3_min }}
+          {% if form.checkpoint_3_min.errors %}
+            <div class="invalid-feedback d-block">{{ form.checkpoint_3_min.errors|join:", " }}</div>
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    <div class="d-flex flex-wrap gap-2 justify-content-end">
+      <a href="{% url 'dashboard' %}" class="btn btn-soft">Cancel</a>
+      <button type="submit" class="btn btn-gradient">Create Project</button>
+    </div>
+  </form>
+{% endblock %}

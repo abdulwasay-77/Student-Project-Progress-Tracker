@@ -1,0 +1,370 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h1 class="page-title mb-1">Project Progress Dashboard</h1>
+      <p class="text-muted-custom mb-0 small">Monitor student repositories, stalled teams, and upcoming checkpoints.</p>
+    </div>
+    <a href="{% url 'project_create' %}" class="btn btn-gradient d-inline-flex align-items-center gap-2">
+      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+      <span>New Project</span>
+    </a>
+  </div>
+
+  {% if api_warning %}
+    <div class="alert alert-warning d-flex align-items-start gap-2 mb-4" role="alert">
+      <i class="bi bi-exclamation-triangle-fill mt-1" aria-hidden="true"></i>
+      <div>{{ api_warning }}</div>
+    </div>
+  {% endif %}
+
+  <!-- Summary Cards -->
+  <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3 mb-4">
+    <div class="col">
+      <div class="app-card stat-card h-100">
+        <div>
+          <div class="stat-label">Total Projects</div>
+          <div class="stat-value">{{ total_projects }}</div>
+        </div>
+        <div class="stat-icon" aria-hidden="true">
+          <i class="bi bi-folder2-open"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="app-card stat-card h-100">
+        <div>
+          <div class="stat-label">Active</div>
+          <div class="stat-value">{{ active_count }}</div>
+        </div>
+        <div class="stat-icon" aria-hidden="true">
+          <i class="bi bi-activity"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="app-card stat-card h-100">
+        <div>
+          <div class="stat-label">Stalled</div>
+          <div class="stat-value">{{ stalled_count }}</div>
+        </div>
+        <div class="stat-icon" aria-hidden="true">
+          <i class="bi bi-clock-history"></i>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="app-card stat-card h-100">
+        <div>
+          <div class="stat-label">Checkpoints Due (3d)</div>
+          <div class="stat-value">{{ due_soon_count }}</div>
+        </div>
+        <div class="stat-icon" aria-hidden="true">
+          <i class="bi bi-flag"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% if total_projects == 0 %}
+    <!-- Empty State -->
+    <div class="app-card text-center py-5">
+      <div class="stat-icon mx-auto mb-3" aria-hidden="true">
+        <i class="bi bi-kanban"></i>
+      </div>
+      <h2 class="h5 fw-semibold mb-2">No projects tracked yet</h2>
+      <p class="text-muted-custom mb-4 mx-auto" style="max-width: 460px;">
+        Register students with their GitHub usernames and create a project linked to a public GitHub repository to start tracking commit activity.
+      </p>
+      <div class="d-flex justify-content-center flex-wrap gap-2">
+        <a href="{% url 'project_create' %}" class="btn btn-gradient">Create your first project</a>
+        <a href="{% url 'students' %}" class="btn btn-soft">Manage Students</a>
+      </div>
+    </div>
+  {% else %}
+    <!-- Check This First Card -->
+    <section class="app-card priority-card mb-4" aria-labelledby="check-first-heading">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+          <div class="text-uppercase small fw-semibold text-muted-custom mb-1" style="letter-spacing: 0.06em;">
+            Check this first
+          </div>
+          {% if check_first %}
+            <h2 id="check-first-heading" class="h5 fw-semibold mb-1 d-flex align-items-center flex-wrap gap-2">
+              <span>{{ check_first.project.title }}</span>
+              <span class="status-badge badge-stalled">Stalled</span>
+            </h2>
+            <div class="d-flex flex-wrap align-items-center gap-3 small text-muted-custom">
+              <span>
+                <i class="bi bi-github me-1" aria-hidden="true"></i>
+                <a
+                  href="https://github.com/{{ check_first.project.repo_full_name }}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="repo-link"
+                >
+                  {{ check_first.project.repo_full_name }}
+                </a>
+              </span>
+              <span>
+                <i class="bi bi-calendar-event me-1" aria-hidden="true"></i>
+                Deadline: <strong class="text-dark">{{ check_first.project.deadline|date:"M j, Y" }}</strong>
+                {% if check_first.days_left < 0 %}
+                  <span class="text-danger">({{ check_first.overdue_days }}d overdue)</span>
+                {% elif check_first.days_left == 0 %}
+                  <span class="text-danger">(Due today)</span>
+                {% else %}
+                  ({{ check_first.days_left }}d left)
+                {% endif %}
+              </span>
+              <span>
+                <i class="bi bi-git me-1" aria-hidden="true"></i>
+                Last commit:
+                {% if check_first.last_commit_date %}
+                  <strong class="text-dark">{{ check_first.last_commit_date|date:"M j, Y" }}</strong>
+                {% else %}
+                  <strong class="text-dark">No commits yet</strong>
+                {% endif %}
+              </span>
+            </div>
+          {% else %}
+            <h2 id="check-first-heading" class="app-card-title">No stalled projects right now.</h2>
+            <p class="text-muted-custom small mb-0 mt-1">All active projects with reachable GitHub data have commit activity within the last 7 days.</p>
+          {% endif %}
+        </div>
+
+        {% if check_first %}
+          <a href="{% url 'project_detail' check_first.project.id %}" class="btn btn-gradient">
+            View Project
+          </a>
+        {% endif %}
+      </div>
+    </section>
+
+    <!-- Stalled Projects & Checkpoints Due Soon -->
+    <div class="row g-4 mb-4">
+      <div class="col-lg-6">
+        <section class="app-card h-100" aria-labelledby="stalled-heading">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 id="stalled-heading" class="app-card-title">Stalled Projects</h2>
+            <span class="small text-muted-custom">No commits in 7 days</span>
+          </div>
+
+          {% if stalled_projects %}
+            <div class="table-responsive" tabindex="0" role="region" aria-labelledby="stalled-heading">
+              <table class="table table-clean">
+                <thead>
+                  <tr>
+                    <th scope="col">Project</th>
+                    <th scope="col">Deadline</th>
+                    <th scope="col">Last Commit</th>
+                    <th scope="col" class="text-end">Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for row in stalled_projects %}
+                    <tr>
+                      <td>
+                        <div class="fw-semibold">{{ row.project.title }}</div>
+                        <div class="small text-muted-custom">{{ row.project.repo_full_name }}</div>
+                      </td>
+                      <td class="text-nowrap">{{ row.project.deadline|date:"M j, Y" }}</td>
+                      <td class="text-nowrap text-muted-custom">
+                        {% if row.last_commit_date %}
+                          {{ row.last_commit_date|date:"M j, Y" }}
+                        {% else %}
+                          None
+                        {% endif %}
+                      </td>
+                      <td class="text-end">
+                        <a href="{% url 'project_detail' row.project.id %}" class="btn btn-soft btn-soft-sm">
+                          View<span class="visually-hidden"> {{ row.project.title }}</span>
+                        </a>
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="text-muted-custom small mb-0">No active projects are currently stalled.</p>
+          {% endif %}
+        </section>
+      </div>
+
+      <div class="col-lg-6">
+        <section class="app-card h-100" aria-labelledby="due-soon-heading">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 id="due-soon-heading" class="app-card-title">Checkpoints Due in 3 Days</h2>
+            <span class="small text-muted-custom">Not yet passed</span>
+          </div>
+
+          {% if due_soon_checkpoints %}
+            <div class="table-responsive" tabindex="0" role="region" aria-labelledby="due-soon-heading">
+              <table class="table table-clean">
+                <thead>
+                  <tr>
+                    <th scope="col">Project</th>
+                    <th scope="col">Due Date</th>
+                    <th scope="col">Min Commits</th>
+                    <th scope="col">Commits So Far</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {% for item in due_soon_checkpoints %}
+                    <tr>
+                      <td>
+                        <a href="{% url 'project_detail' item.project.id %}" class="fw-semibold text-decoration-none text-dark">
+                          {{ item.project.title }}
+                        </a>
+                      </td>
+                      <td class="text-nowrap">
+                        {{ item.checkpoint.due_date|date:"M j, Y" }}
+                        {% if item.days_until == 0 %}
+                          <span class="small text-danger d-block">Due today</span>
+                        {% else %}
+                          <span class="small text-muted-custom d-block">In {{ item.days_until }}d</span>
+                        {% endif %}
+                      </td>
+                      <td>{{ item.checkpoint.min_commits_required }}</td>
+                      <td>
+                        {% if item.count is not None %}
+                          <span class="fw-medium">{{ item.count }}</span> / {{ item.checkpoint.min_commits_required }}
+                        {% else %}
+                          <span class="text-muted-custom">Unavailable</span>
+                        {% endif %}
+                      </td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          {% else %}
+            <p class="text-muted-custom small mb-0">No unpassed checkpoints are due within the next 3 days.</p>
+          {% endif %}
+        </section>
+      </div>
+    </div>
+
+    <!-- All Projects Table -->
+    <section class="app-card" aria-labelledby="all-projects-heading">
+      <div class="d-flex justify-content-between align-items-center mb-3">
+        <h2 id="all-projects-heading" class="app-card-title">All Projects</h2>
+        <span class="small text-muted-custom">{{ total_projects }} total</span>
+      </div>
+
+      <div class="table-responsive" tabindex="0" role="region" aria-labelledby="all-projects-heading">
+        <table class="table table-clean">
+          <thead>
+            <tr>
+              <th scope="col">Project</th>
+              <th scope="col">Status</th>
+              <th scope="col">Deadline</th>
+              <th scope="col">Commits (7d)</th>
+              <th scope="col">Last Commit</th>
+              <th scope="col">Contribution Shares</th>
+              <th scope="col" class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in project_rows %}
+              <tr>
+                <td>
+                  <a href="{% url 'project_detail' row.project.id %}" class="fw-semibold text-decoration-none text-dark d-block">
+                    {{ row.project.title }}
+                  </a>
+                  <a
+                    href="https://github.com/{{ row.project.repo_full_name }}"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="repo-link d-inline-flex align-items-center gap-1"
+                  >
+                    <i class="bi bi-box-arrow-up-right" aria-hidden="true"></i>
+                    <span>{{ row.project.repo_full_name }}</span>
+                  </a>
+                </td>
+                <td>
+                  <div class="d-flex flex-wrap gap-1">
+                    <span class="status-badge badge-{{ row.project.status }}">
+                      {{ row.project.get_status_display }}
+                    </span>
+                    {% if row.is_stalled %}
+                      <span class="status-badge badge-stalled">Stalled</span>
+                    {% endif %}
+                  </div>
+                </td>
+                <td class="text-nowrap">
+                  <div>{{ row.project.deadline|date:"M j, Y" }}</div>
+                  {% if row.project.status == 'active' %}
+                    {% if row.days_left < 0 %}
+                      <span class="small text-danger">{{ row.overdue_days }}d overdue</span>
+                    {% elif row.days_left == 0 %}
+                      <span class="small text-danger">Due today</span>
+                    {% else %}
+                      <span class="small text-muted-custom">{{ row.days_left }}d left</span>
+                    {% endif %}
+                  {% endif %}
+                </td>
+                <td>
+                  {% if row.github_available %}
+                    <span class="fw-semibold">{{ row.recent_commits_count }}</span>
+                  {% else %}
+                    <span class="text-muted-custom small">GitHub data unavailable</span>
+                  {% endif %}
+                </td>
+                <td class="text-nowrap">
+                  {% if row.github_available %}
+                    {% if row.last_commit_date %}
+                      {{ row.last_commit_date|date:"M j, Y" }}
+                    {% else %}
+                      <span class="text-muted-custom">No commits</span>
+                    {% endif %}
+                  {% else %}
+                    <span class="text-muted-custom small">Unavailable</span>
+                  {% endif %}
+                </td>
+                <td>
+                  {% if row.github_available %}
+                    <div class="dashboard-share-list">
+                      {% for member in row.member_shares %}
+                        <div class="dashboard-share-item">
+                          <div class="d-flex justify-content-between align-items-center small mb-1 gap-2">
+                            <span class="text-truncate" style="max-width: 140px;">{{ member.student.name }}</span>
+                            <span class="fw-medium">{{ member.percent }}%</span>
+                          </div>
+                          <div
+                            class="share-progress"
+                            role="progressbar"
+                            aria-label="{{ member.student.name }} contribution share"
+                            aria-valuenow="{{ member.percent }}"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                          >
+                            <div class="share-progress-bar" style="width: {{ member.percent }}%;"></div>
+                          </div>
+                        </div>
+                      {% endfor %}
+                    </div>
+                  {% else %}
+                    <span class="text-muted-custom small">GitHub data unavailable</span>
+                  {% endif %}
+                </td>
+                <td class="text-end">
+                  <a href="{% url 'project_detail' row.project.id %}" class="btn btn-soft btn-soft-sm">
+                    View<span class="visually-hidden"> {{ row.project.title }}</span>
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

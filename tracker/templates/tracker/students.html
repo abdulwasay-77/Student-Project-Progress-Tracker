@@ -1,0 +1,121 @@
+{% extends 'tracker/base.html' %}
+
+{% block title %}Students{% endblock %}
+
+{% block content %}
+  <div class="mb-4">
+    <h1 class="page-title mb-1">Students</h1>
+    <p class="text-muted-custom mb-0 small">Register students and map their GitHub accounts to track project contributions.</p>
+  </div>
+
+  <div class="row g-4">
+    <!-- Add Student Form -->
+    <div class="col-lg-4">
+      <section class="app-card" aria-labelledby="add-student-heading">
+        <h2 id="add-student-heading" class="app-card-title mb-3">Add Student</h2>
+
+        <form method="post" action="{% url 'students' %}">
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger" role="alert">
+              {% for error in form.non_field_errors %}
+                <div>{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+
+          <div class="mb-3">
+            <label for="{{ form.name.id_for_label }}" class="form-label">
+              {{ form.name.label }} <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            {{ form.name }}
+            {% if form.name.errors %}
+              <div class="invalid-feedback d-block">{{ form.name.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-3">
+            <label for="{{ form.roll_no.id_for_label }}" class="form-label">
+              {{ form.roll_no.label }} <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            {{ form.roll_no }}
+            {% if form.roll_no.errors %}
+              <div class="invalid-feedback d-block">{{ form.roll_no.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <div class="mb-4">
+            <label for="{{ form.github_username.id_for_label }}" class="form-label">
+              {{ form.github_username.label }} <span class="text-danger" aria-hidden="true">*</span>
+            </label>
+            {{ form.github_username }}
+            <div class="form-text">Leading @ is removed automatically. Matching is case-insensitive.</div>
+            {% if form.github_username.errors %}
+              <div class="invalid-feedback d-block">{{ form.github_username.errors|join:", " }}</div>
+            {% endif %}
+          </div>
+
+          <button type="submit" class="btn btn-gradient w-100">Add Student</button>
+        </form>
+      </section>
+    </div>
+
+    <!-- Students Directory Table -->
+    <div class="col-lg-8">
+      <section class="app-card" aria-labelledby="student-list-heading">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+          <h2 id="student-list-heading" class="app-card-title">Registered Students</h2>
+          <span class="small text-muted-custom">{{ student_rows|length }} student{{ student_rows|length|pluralize }}</span>
+        </div>
+
+        {% if student_rows %}
+          <div class="table-responsive" tabindex="0" role="region" aria-labelledby="student-list-heading">
+            <table class="table table-clean">
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  <th scope="col">Roll No</th>
+                  <th scope="col">GitHub Username</th>
+                  <th scope="col">Active Project</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for row in student_rows %}
+                  <tr>
+                    <td class="fw-medium">{{ row.student.name }}</td>
+                    <td class="text-nowrap">{{ row.student.roll_no }}</td>
+                    <td>
+                      <a
+                        href="https://github.com/{{ row.student.github_username }}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="text-decoration-none d-inline-flex align-items-center gap-1"
+                      >
+                        <i class="bi bi-github" aria-hidden="true"></i>
+                        <span>{{ row.student.github_username }}</span>
+                      </a>
+                    </td>
+                    <td>
+                      {% if row.active_project %}
+                        <a href="{% url 'project_detail' row.active_project.id %}" class="text-decoration-none fw-medium">
+                          {{ row.active_project.title }}
+                        </a>
+                      {% else %}
+                        <span class="text-muted-custom">&mdash;</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          <p class="text-muted-custom small mb-0">
+            No students registered yet. Add at least two students to create your first project.
+          </p>
+        {% endif %}
+      </section>
+    </div>
+  </div>
+{% endblock %}

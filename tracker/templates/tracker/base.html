@@ -1,0 +1,119 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Project Tracker{% endblock %} | Student Project Progress Tracker</title>
+
+  <!-- Inter Google Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <!-- Bootstrap 5.3 CSS & Bootstrap Icons -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+
+  <!-- Custom Minimal Gradient Stylesheet -->
+  <link rel="stylesheet" href="{% static 'tracker/css/style.css' %}">
+</head>
+<body>
+  <a href="#main-content" class="visually-hidden-focusable skip-link">Skip to main content</a>
+
+  <header>
+    <nav class="navbar navbar-expand-md navbar-gradient" aria-label="Primary">
+      <div class="container">
+        <a class="navbar-brand d-flex align-items-center gap-2" href="{% url 'dashboard' %}">
+          <i class="bi bi-kanban" aria-hidden="true"></i>
+          <span>Project Tracker</span>
+        </a>
+
+        <button
+          class="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#primaryNav"
+          aria-controls="primaryNav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="primaryNav">
+          <ul class="navbar-nav me-auto mb-2 mb-md-0 ms-md-3 gap-1">
+            <li class="nav-item">
+              <a
+                class="nav-link{% if active_nav == 'dashboard' %} active{% endif %}"
+                href="{% url 'dashboard' %}"
+                {% if active_nav == 'dashboard' %}aria-current="page"{% endif %}
+              >
+                Dashboard
+              </a>
+            </li>
+            <li class="nav-item">
+              <a
+                class="nav-link{% if active_nav == 'students' %} active{% endif %}"
+                href="{% url 'students' %}"
+                {% if active_nav == 'students' %}aria-current="page"{% endif %}
+              >
+                Students
+              </a>
+            </li>
+          </ul>
+
+          <div class="d-flex">
+            <a
+              class="btn btn-gradient btn-gradient-nav d-inline-flex align-items-center gap-1"
+              href="{% url 'project_create' %}"
+              {% if active_nav == 'project_create' %}aria-current="page"{% endif %}
+            >
+              <i class="bi bi-plus-lg" aria-hidden="true"></i>
+              <span>New Project</span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </nav>
+  </header>
+
+  <main id="main-content" class="flex-grow-1 py-4">
+    <div class="container">
+      {% if messages %}
+        <div class="mb-3">
+          {% for message in messages %}
+            <div
+              class="alert alert-{{ message.tags|default:'info' }} alert-dismissible fade show"
+              role="{% if message.tags == 'danger' or message.tags == 'warning' %}alert{% else %}status{% endif %}"
+            >
+              {{ message }}
+              <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container text-center">
+      CS-371L Web Application Development &middot; Abdul Wasay &amp; Saad Ahmed &middot; UW-24-CS-BS-112 &amp; UW-24-CS-BS-076
+    </div>
+  </footer>
+
+  <!-- Bootstrap 5.3 JS Bundle -->
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Enable Bootstrap tooltips (used on disabled action buttons)
+    document.addEventListener('DOMContentLoaded', function () {
+      const tooltipTriggers = document.querySelectorAll('[data-bs-toggle="tooltip"]');
+      tooltipTriggers.forEach(function (el) {
+        new bootstrap.Tooltip(el);
+      });
+    });
+  </script>
+</body>
+</html>
